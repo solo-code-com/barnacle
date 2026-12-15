@@ -4,6 +4,15 @@ Barnacle is a barnacle on the DeepSeek whale: a standalone [DSH] bundle that bri
 DeepSeek Harness through native tools, a policy gate, and a skill provider. It
 does not modify the DSH kernel and does not require an MCP server. Repository: <https://github.com/solo-code-com/barnacle>
 
+## Plugin index
+
+The repository root contains `index.json` for the DSH **Discover** tab
+(**Custom plugin indexes**). Add this Git source to Discover to list Barnacle:
+
+```text
+git+https://github.com/solo-code-com/barnacle.git
+```
+
 ## What it contributes
 
 | Seam | Contribution |
