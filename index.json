@@ -89,12 +89,12 @@
       },
       "versions": [
         {
-          "version": "1.1.1",
-          "publishTimestamp": 1797317964,
+          "version": "1.1.2",
+          "publishTimestamp": 1797319197,
           "source": {
             "type": "git",
             "url": "https://github.com/solo-code-com/barnacle",
-            "commit": "1d8342840e316948c9cee275f316260af88b64c1"
+            "commit": "857fcb198d04fa3146ce9cca492ac62e08564da3"
           },
           "engines": {
             "dsh": "^0.3.0-rc.2"
