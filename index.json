@@ -5,8 +5,8 @@
     "vi": "Plugin Barnacle"
   },
   "description": {
-    "en": "Plugins from the Barnacle project for DSH.",
-    "vi": "Plugin từ dự án Barnacle cho DSH."
+    "en": "Barnacle: [CC]'s open-source harness power, ported to DSH.",
+    "vi": "Barnacle: sức mạnh harness mã nguồn mở của [CC], được port lên DSH."
   },
   "metadata": {
     "categories": {
@@ -52,8 +52,8 @@
         "vi": "Barnacle"
       },
       "description": {
-        "en": "A Solo-Code Harness plugin for DSH: a barnacle on the DeepSeek whale. Adds governance, routing, handoff, review, usage, commands, session hooks, agent presets, and skills as native tools and policy.",
-        "vi": "Plugin Solo-Code Harness cho DSH: con hàu bám trên thân cá voi DeepSeek. Bổ sung quản trị, định tuyến, bàn giao, review, đo lường, lệnh, hook phiên, preset agent và bộ skill qua tool gốc và chính sách."
+        "en": "Barnacle brings the power of [CC]'s open-source agent harness to DSH. It is the DSH port of Solo-Code Harness, adding governance, routing, handoff, review, usage, commands, session hooks, agent presets, and skills as native tools and policy.",
+        "vi": "Barnacle mang sức mạnh bộ harness mã nguồn mở của [CC] lên DSH. Đây là bản port Solo-Code Harness cho DSH, bổ sung quản trị, định tuyến, bàn giao, review, đo lường, lệnh, hook phiên, preset agent và bộ skill qua tool gốc và chính sách."
       },
       "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IkJhcm5hY2xlIj4KICA8cGF0aCBkPSJNMTggNC41IDI5IDguNXY5LjJjMCA3LjItNC45IDEyLjQtMTEgMTUtNi4xLTIuNi0xMS03LjgtMTEtMTVWOC41WiIgZmlsbD0iIzBmNzY2ZSIvPgogIDxwYXRoIGQ9Ik0xOCA3LjQgMjYuNCAxMC40djcuM2MwIDUuNS0zLjUgOS43LTguNCAxMS45LTQuOS0yLjItOC40LTYuNC04LjQtMTEuOXYtNy4zWiIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjY2NmYmYxIiBzdHJva2Utd2lkdGg9IjEuNSIvPgogIDxjaXJjbGUgY3g9IjE4IiBjeT0iMTIuNSIgcj0iMi4xIiBmaWxsPSIjY2NmYmYxIi8+CiAgPGNpcmNsZSBjeD0iMTMuMiIgY3k9IjIwLjIiIHI9IjIuMSIgZmlsbD0iI2NjZmJmMSIvPgogIDxjaXJjbGUgY3g9IjIyLjgiIGN5PSIyMC4yIiByPSIyLjEiIGZpbGw9IiNjY2ZiZjEiLz4KICA8cGF0aCBkPSJNMTggMTQuNnYyLjdNMTYuMyAxOC41bC0xLjkuOE0xOS43IDE4LjVsMS45LjgiIHN0cm9rZT0iI2NjZmJmMSIgc3Ryb2tlLXdpZHRoPSIxLjMiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K",
       "author": "Solo-Code",
@@ -67,6 +67,9 @@
           "barnacle",
           "dsh",
           "dsh-plugin",
+          "claude-code",
+          "claude",
+          "cc",
           "solo-code",
           "harness",
           "governance",
@@ -86,12 +89,12 @@
       },
       "versions": [
         {
-          "version": "1.1.0",
-          "publishTimestamp": 1797316566,
+          "version": "1.1.1",
+          "publishTimestamp": 1797317964,
           "source": {
             "type": "git",
             "url": "https://github.com/solo-code-com/barnacle",
-            "commit": "f33c086da16bc4240d61473921697c72bdeee26b"
+            "commit": "1d8342840e316948c9cee275f316260af88b64c1"
           },
           "engines": {
             "dsh": "^0.3.0-rc.2"
