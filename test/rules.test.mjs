@@ -7,6 +7,9 @@ import {
   classifyToolCall,
   executorModeOn,
   extractWritePaths,
+  findSecret,
+  findSecretInWrite,
+  isGitCommitCommand,
   normalizeOptions,
 } from '../rules.js'
 
@@ -87,4 +90,26 @@ test('config defaults are balanced', () => {
   assert.equal(options.denyCredentialWrites, true)
   assert.equal(normalizeOptions({ writeGate: 'true' }).writeGate, true)
   assert.equal(normalizeOptions({ skillPack: 'core' }).skillPack, 'core')
+})
+
+test('secret material is detected in write arguments', () => {
+  assert.equal(findSecret('const api_key = "sk' + '-' + '1234567890abcdefghijklmnop"'), 'openai_legacy_key')
+  assert.equal(findSecretInWrite('write', {
+    file_path: 'src/config.js',
+    content: 'const token = "ghp' + '_' + '1234567890abcdefghijklmnopqrstuv"',
+  }), 'github_token')
+  assert.equal(findSecretInWrite('write', { file_path: 'src/app.js', content: 'const x = 1' }), undefined)
+  assert.equal(findSecretInWrite('harness_memory', { text: 'sk' + '-' + '1234567890abcdefghijklmnop' }), undefined)
+})
+
+test('restore apply requires confirm and asks for approval', () => {
+  assert.equal(classifyToolCall('harness_restore', { action: 'apply', run_id: 'abc' }).action, 'deny')
+  assert.equal(classifyToolCall('harness_restore', { action: 'apply', run_id: 'abc', confirm: true }).action, 'ask')
+  assert.equal(classifyToolCall('harness_restore', { action: 'list' }).action, 'allow')
+})
+
+test('git commit command detection is limited to commit', () => {
+  assert.equal(isGitCommitCommand('git commit -m test'), true)
+  assert.equal(isGitCommitCommand('git -C repo commit -m test'), true)
+  assert.equal(isGitCommitCommand('git push origin main'), false)
 })

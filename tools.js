@@ -7,7 +7,7 @@
  */
 
 import { existsSync } from 'node:fs'
-import { mkdir, readFile } from 'node:fs/promises'
+import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import {
   confinePath,
@@ -20,6 +20,7 @@ import {
 } from './harness.js'
 import { loadPack, resolveAssetRoot } from './skills.js'
 import { readSharedState, resolveStateDb } from './state.js'
+import { runReviewReceipt } from './review.js'
 
 const OUTPUT = {
   schema: { type: 'object', additionalProperties: true },
@@ -274,18 +275,35 @@ export function createTools({ ctx, options, harnessRoot }) {
       async execute(rawArgs, exec) {
         const args = argsObject(rawArgs)
         const workspace = await workspaceFor(exec)
+        const toolsRoot = resolveToolsRoot(workspace, harnessRoot)
+        if (!toolsRoot) {
+          return { ok: false, action: args.action, workspace, error: 'no Solo-Code Harness checkout found' }
+        }
         if (args.action === 'verify') {
-          const { result } = await runInWorkspace(exec, 'tools/review_receipt.py', ['verify', '--json'], { timeoutMs: 60_000 })
-          const decision = parseJsonOutput(result)
+          const { result, json } = await runReviewReceipt({
+            toolsRoot,
+            workspace,
+            argv: ['verify', '--json'],
+            harnessRoot,
+            config: options,
+            signal: exec.signal,
+          })
           return {
             ok: result.ok === true,
             action: 'verify',
             workspace,
-            decision: decision ?? processSummary(result),
+            decision: json ?? processSummary(result),
           }
         }
         if (args.action === 'stats') {
-          const { result } = await runInWorkspace(exec, 'tools/review_receipt.py', ['stats'], { timeoutMs: 60_000 })
+          const { result } = await runReviewReceipt({
+            toolsRoot,
+            workspace,
+            argv: ['stats'],
+            harnessRoot,
+            config: options,
+            signal: exec.signal,
+          })
           return {
             ok: result.ok === true,
             action: 'stats',
@@ -304,13 +322,19 @@ export function createTools({ ctx, options, harnessRoot }) {
           if (typeof args.findings === 'string' && args.findings.trim().length > 0) {
             argv.push('--findings', toRepoPath(workspace, args.findings))
           }
-          const { result } = await runInWorkspace(exec, 'tools/review_receipt.py', argv, { timeoutMs: 60_000 })
-          const receipt = parseJsonOutput(result)
+          const { result, json } = await runReviewReceipt({
+            toolsRoot,
+            workspace,
+            argv,
+            harnessRoot,
+            config: options,
+            signal: exec.signal,
+          })
           return {
             ok: result.ok === true,
             action: 'record',
             workspace,
-            receipt: receipt ?? processSummary(result),
+            receipt: json ?? processSummary(result),
           }
         }
         if (args.action === 'pack') {
@@ -465,16 +489,17 @@ export function createTools({ ctx, options, harnessRoot }) {
       name: 'harness_memory',
       host: 'independent',
       description:
-        'Read or search the Solo-Code persistent memory file (.kilo/memory/MEMORY.md). Use it to recover conventions, gotchas, and settled decisions from earlier sessions.',
+        'Read, search, or append to the Solo-Code persistent memory file (.kilo/memory/MEMORY.md). Use it to recover or record conventions, gotchas, and settled decisions from earlier sessions.',
       parameters: {
         type: 'object',
         properties: {
           action: {
             type: 'string',
-            enum: ['read', 'search'],
-            description: 'read returns the memory file; search returns matching lines.',
+            enum: ['read', 'search', 'append'],
+            description: 'read returns the memory file; search returns matching lines; append adds one dated bullet.',
           },
           query: { type: 'string', description: 'Case-insensitive text to find. Required for search.' },
+          text: { type: 'string', description: 'Memory note to append. Required for append; keep it short.' },
           max_chars: { type: 'integer', description: 'Maximum characters returned by read. Defaults to 8000.' },
         },
         required: ['action'],
@@ -486,11 +511,32 @@ export function createTools({ ctx, options, harnessRoot }) {
         const workspace = await workspaceFor(exec)
         const workspaceMemory = join(workspace, '.kilo', 'memory', 'MEMORY.md')
         const harnessMemory = harnessRoot ? join(harnessRoot, '.kilo', 'memory', 'MEMORY.md') : undefined
-        const path = existsSync(workspaceMemory) ? workspaceMemory : harnessMemory
+        const workspaceKilo = existsSync(join(workspace, '.kilo'))
+        const path = args.action === 'append' && workspaceKilo
+          ? workspaceMemory
+          : existsSync(workspaceMemory) ? workspaceMemory : harnessMemory
         if (!path || !existsSync(path)) {
+          if (args.action === 'append') {
+            const text = requireString(args.text, 'text').replace(/\s+/g, ' ').trim().slice(0, 1_000)
+            const date = new Date().toISOString().slice(0, 10)
+            await mkdir(dirname(path ?? workspaceMemory), { recursive: true })
+            const initial = path && existsSync(path)
+              ? await readFile(path, 'utf-8')
+              : '# Memory Index\n\n## Session Notes\n\n'
+            const separator = initial.endsWith('\n') ? '' : '\n'
+            await writeFile(path ?? workspaceMemory, `${initial}${separator}- [${date}] ${text}\n`, 'utf-8')
+            return { ok: true, action: 'append', path: path ?? workspaceMemory, text }
+          }
           return { ok: false, workspace, error: 'MEMORY.md was not found in the workspace or harness checkout' }
         }
         const content = await readFile(path, 'utf-8')
+        if (args.action === 'append') {
+          const text = requireString(args.text, 'text').replace(/\s+/g, ' ').trim().slice(0, 1_000)
+          const date = new Date().toISOString().slice(0, 10)
+          const separator = content.endsWith('\n') ? '' : '\n'
+          await appendFile(path, `${separator}- [${date}] ${text}\n`, 'utf-8')
+          return { ok: true, action: 'append', path, text }
+        }
         if (args.action === 'search') {
           const query = requireString(args.query, 'query')
           const needle = query.toLowerCase()
@@ -511,7 +557,7 @@ export function createTools({ ctx, options, harnessRoot }) {
             ...(total > matches.length ? { truncated: true } : {}),
           }
         }
-        if (args.action !== 'read') throw new Error('action must be read or search')
+        if (args.action !== 'read') throw new Error('action must be read, search, or append')
         const maxChars = clampInteger(args.max_chars, 8_000, 500, 20_000)
         return {
           ok: true,
@@ -662,6 +708,153 @@ export function createTools({ ctx, options, harnessRoot }) {
       },
     },
     {
+      name: 'harness_check',
+      host: 'independent',
+      description:
+        'Run one Solo-Code maintenance gate from the harness checkout: secret scan, garden drift, schema validation, lint budget, or the fast checklist.',
+      parameters: {
+        type: 'object',
+        properties: {
+          gate: {
+            type: 'string',
+            enum: ['secrets', 'garden', 'schemas', 'lint_budget', 'checklist'],
+            description: 'Which gate to run. secrets scans a path; the others run the harness maintenance scripts.',
+          },
+          path: {
+            type: 'string',
+            description: 'Path to scan for secrets, inside the workspace. Defaults to the workspace root.',
+          },
+          timeout: {
+            type: 'integer',
+            description: 'Seconds before the gate is abandoned. Defaults to 300, or 900 for checklist.',
+          },
+        },
+        required: ['gate'],
+        additionalProperties: false,
+      },
+      output: OUTPUT,
+      async execute(rawArgs, exec) {
+        const args = argsObject(rawArgs)
+        const workspace = await workspaceFor(exec)
+        const toolsRoot = resolveToolsRoot(workspace, harnessRoot)
+        if (!toolsRoot) return { ok: false, workspace, error: 'no Solo-Code Harness checkout found' }
+        const gate = requireString(args.gate, 'gate')
+        const timeout = clampInteger(args.timeout, gate === 'checklist' ? 900 : 300, 1, 1_800)
+        let script
+        let argv
+        if (gate === 'secrets') {
+          script = '.github/scripts/security_scan.py'
+          const target = typeof args.path === 'string' && args.path.trim().length > 0 ? args.path : '.'
+          argv = [toRepoPath(workspace, target)]
+        } else if (gate === 'garden') {
+          script = 'tools/garden.py'
+          argv = []
+        } else if (gate === 'schemas') {
+          script = 'tools/validate_schemas.py'
+          argv = []
+        } else if (gate === 'lint_budget') {
+          script = 'tools/check_lint_budget.py'
+          argv = []
+        } else if (gate === 'checklist') {
+          script = '.github/scripts/checklist.py'
+          argv = [workspace, '--fast']
+        } else {
+          throw new Error('gate must be secrets, garden, schemas, lint_budget, or checklist')
+        }
+        const result = await runHarnessScript({
+          script,
+          args: argv,
+          cwd: workspace,
+          harnessRoot,
+          config: options,
+          timeoutMs: timeout * 1_000,
+          signal: exec.signal,
+        })
+        return {
+          ok: result.ok === true,
+          gate,
+          workspace,
+          ...processSummary(result, 6_000),
+        }
+      },
+    },
+    {
+      name: 'harness_preflight',
+      host: 'independent',
+      description:
+        'Report which Solo-Code worker CLIs (OpenCode, Kilo, Antigravity, FreeModel, DSH) are usable right now.',
+      parameters: {
+        type: 'object',
+        properties: {
+          strict: {
+            type: 'boolean',
+            description: 'Exit nonzero when any worker is unusable. Defaults to false.',
+          },
+        },
+        additionalProperties: false,
+      },
+      output: OUTPUT,
+      async execute(rawArgs, exec) {
+        const args = argsObject(rawArgs)
+        const workspace = await workspaceFor(exec)
+        const argv = ['--json']
+        if (args.strict === true) argv.push('--strict')
+        const { result } = await runInWorkspace(exec, 'tools/worker_preflight.py', argv, { timeoutMs: 60_000 })
+        return {
+          ok: result.ok === true,
+          workspace,
+          preflight: parseJsonOutput(result) ?? processSummary(result),
+        }
+      },
+    },
+    {
+      name: 'harness_restore',
+      host: 'independent',
+      description:
+        'List or show Solo-Code workspace restore snapshots, or apply one. Applying overwrites workspace files and requires confirm: true plus approval.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: {
+            type: 'string',
+            enum: ['list', 'show', 'apply'],
+            description: 'list snapshots, show one snapshot, or apply one snapshot.',
+          },
+          run_id: { type: 'string', description: 'Snapshot run id. Required for show and apply.' },
+          confirm: { type: 'boolean', description: 'Must be true to apply a snapshot.' },
+          delete_new: { type: 'boolean', description: 'Also delete files created after capture. Optional for apply.' },
+        },
+        required: ['action'],
+        additionalProperties: false,
+      },
+      output: OUTPUT,
+      async execute(rawArgs, exec) {
+        const args = argsObject(rawArgs)
+        const workspace = await workspaceFor(exec)
+        const argv = []
+        if (args.action === 'list') {
+          argv.push('list', '--root', workspace)
+        } else if (args.action === 'show') {
+          const runId = requireString(args.run_id, 'run_id')
+          argv.push('show', runId, '--root', workspace)
+        } else if (args.action === 'apply') {
+          if (args.confirm !== true) throw new Error('apply requires confirm: true')
+          const runId = requireString(args.run_id, 'run_id')
+          argv.push('apply', runId, '--root', workspace, '--yes')
+          if (args.delete_new === true) argv.push('--delete-new')
+        } else {
+          throw new Error('action must be list, show, or apply')
+        }
+        const { result } = await runInWorkspace(exec, 'tools/restore.py', argv, { timeoutMs: 300_000 })
+        return {
+          ok: result.ok === true,
+          action: args.action,
+          workspace,
+          ...processSummary(result, 6_000),
+        }
+      },
+    },
+    {
       name: 'harness_delegate',
       host: 'independent',
       description:
@@ -692,6 +885,26 @@ export function createTools({ ctx, options, harnessRoot }) {
             type: 'boolean',
             description: 'Return the planned command without spawning a worker.',
           },
+          handoff: {
+            type: 'boolean',
+            description: 'Prepend the fresh context handoff checkpoint to the worker brief. Supported by opencode, kilo, antigravity, and free.',
+          },
+          worktree: {
+            type: 'boolean',
+            description: 'Run the worker in a fresh Git worktree from HEAD. Supported by opencode, kilo, and antigravity.',
+          },
+          enforce_scope: {
+            type: 'boolean',
+            description: 'Fail when the worker changes a path outside the workspace. Supported by opencode and free.',
+          },
+          restore_on_failure: {
+            type: 'boolean',
+            description: 'Restore the pre-run snapshot when the worker fails. Supported by opencode, antigravity, and free.',
+          },
+          record_receipt: {
+            type: 'boolean',
+            description: 'Record a task receipt for the run. Supported by opencode.',
+          },
         },
         required: ['executor', 'prompt'],
         additionalProperties: false,
@@ -707,6 +920,28 @@ export function createTools({ ctx, options, harnessRoot }) {
         }
         const timeout = clampInteger(args.timeout, options.delegateTimeoutSeconds, 1, 900)
         const model = typeof args.model === 'string' && args.model.trim().length > 0 ? args.model.trim() : undefined
+        const flags = {
+          handoff: args.handoff === true,
+          worktree: args.worktree === true,
+          enforce_scope: args.enforce_scope === true,
+          restore_on_failure: args.restore_on_failure === true,
+          record_receipt: args.record_receipt === true,
+        }
+        const supportedFlags = {
+          opencode: new Set(['handoff', 'worktree', 'enforce_scope', 'restore_on_failure', 'record_receipt']),
+          kilo: new Set(['handoff', 'worktree']),
+          dsh: new Set(),
+          antigravity: new Set(['handoff', 'worktree', 'restore_on_failure']),
+          free: new Set(['handoff', 'enforce_scope', 'restore_on_failure']),
+        }
+        if (!(executor in supportedFlags)) {
+          throw new Error('executor must be opencode, kilo, dsh, antigravity, or free')
+        }
+        for (const [flag, enabled] of Object.entries(flags)) {
+          if (enabled && !supportedFlags[executor].has(flag)) {
+            throw new Error(`${executor} does not support ${flag}`)
+          }
+        }
         let script
         let argv
         if (executor === 'opencode' || executor === 'kilo') {
@@ -730,6 +965,11 @@ export function createTools({ ctx, options, harnessRoot }) {
         } else {
           throw new Error('executor must be opencode, kilo, dsh, antigravity, or free')
         }
+        if (flags.handoff) argv.push('--handoff')
+        if (flags.worktree) argv.push('--worktree')
+        if (flags.enforce_scope) argv.push('--enforce-scope')
+        if (flags.restore_on_failure) argv.push('--restore-on-failure')
+        if (flags.record_receipt) argv.push('--record-receipt')
         if (args.dry_run === true) {
           return {
             ok: true,
@@ -765,5 +1005,8 @@ export const TOOL_NAMES = Object.freeze([
   'harness_memory',
   'harness_skills',
   'harness_state',
+  'harness_check',
+  'harness_preflight',
+  'harness_restore',
   'harness_delegate',
 ])

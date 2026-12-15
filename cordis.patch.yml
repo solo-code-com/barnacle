@@ -9,6 +9,7 @@
         python: 'auto'
         writeGate: false
         enforceGovernance: false
+        enforceReviewReceipt: true
         executorModeFile: '.solocode/executor-mode'
         askOnWrites: false
         askOnDependencyChanges: true
@@ -16,8 +17,11 @@
         askOnGitPublish: true
         askOnDelegation: true
         denyCredentialWrites: true
+        scanSecrets: true
         skillPack: 'full'
         includeCommands: true
         includeAgents: true
         includeOrchestrators: true
         injectGuidance: true
+        autoHandoff: true
+        autoCheckpoint: true

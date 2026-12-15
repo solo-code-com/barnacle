@@ -1,7 +1,7 @@
 # Barnacle
 
 Barnacle is a barnacle on the DeepSeek whale: a standalone [DSH] bundle that brings the Solo-Code Harness (`g-harness`) into
-DeepSeek Harness through native tools, a policy gate, and a skill provider. It
+[DSH] through native tools, policy gates, session hooks, agent presets, and a skill provider. It
 does not modify the DSH kernel and does not require an MCP server. Repository: <https://github.com/solo-code-com/barnacle>
 
 ## Plugin index
@@ -13,19 +13,33 @@ The repository root contains `index.json` for the DSH **Discover** tab
 git+https://github.com/solo-code-com/barnacle.git
 ```
 
+DSH `0.3.0-rc.2` has no official third-party plugin registry; the optional
+**Custom plugin indexes** bundle is the supported way to list a third-party
+bundle in Discover. No pull request to DSH is required.
+
+On GitHub, the repository carries the [`dsh-plugin`](https://github.com/topics/dsh-plugin)
+topic so it appears in the community topic listing. The community
+`awesome-dsh-plugin` list is another format-1 index source; a separate entry
+there is optional and independent of the DSH Discover index above.
+
 ## What it contributes
 
 | Seam | Contribution |
 |---|---|
-| `ctx.tools.register` | Ten `harness_*` tools for status, write checks, verification, review receipts, routing, handoff packs, memory, skills, shared state, and worker delegation. |
-| `tools/pre-execute` | Destructive-command, dependency, network, git-publication, credential-write, executor-mode, and optional governance checks. |
+| `ctx.tools.register` | Thirteen `harness_*` tools for status, write checks, verification, review receipts, routing, handoff packs, memory, skills, shared state, gate checks, preflight, restore snapshots, and worker delegation. |
+| `tools/pre-execute` | Destructive-command, dependency, network, git-publication, credential-write, secret-scan, executor-mode, optional governance, review-receipt commit gate, and restore-approval checks. |
+| `ctx.commands.register` | Eleven user-invokable `harness-*` slash commands that call the same tool implementations as the model tools. |
+| `agent/created` | Optional automatic handoff injection: renders `.solocode/context-checkpoint.json` into a new top-level session. |
+| `session/event` | Optional automatic checkpoint on `compaction/start`: stamps changed files from `git status --porcelain`. |
 | `ctx.skills` | Four built-in `harness-*` guidance skills plus a provider that loads the harness skill, command, agent, and orchestrator markdown files. |
 | `ctx.systemPrompt.section` | A compact section showing the workspace tier, executor mode, and available harness tools. |
+| `dsh.bundle.patch` | The root `cordis.patch.yml` plus fifteen DSH agent presets (`barnacle-*`). |
 
 ## Requirements
 
 - DSH `0.3.0-rc.2` or a compatible `0.3.x` release (declared in `engines.dsh`).
-- A Solo-Code Harness checkout with `tools/gov_gate.py` and `tools/router.py`.
+- A Solo-Code Harness checkout with `tools/gov_gate.py`, `tools/router.py`,
+  `tools/worker_preflight.py`, `tools/context_pack.py`, and the gate scripts.
 - Python 3.10+ for the harness scripts. The plugin prefers a `.venv` in the
   workspace or the harness checkout, then `python`/`python3`.
 
@@ -59,15 +73,56 @@ configured checkout.
 | `harness_review` | `verify`, `record`, `stats`, or `pack` a review receipt / brief for the staged tree. |
 | `harness_route` | Route a task with `router.py` or plan a fleet command with `dispatch.py`. |
 | `harness_context` | `read`, `render`, or `stamp` the delta-state handoff pack. |
-| `harness_memory` | Read or search `.kilo/memory/MEMORY.md`. |
+| `harness_memory` | `read`, `search`, or `append` `.kilo/memory/MEMORY.md`. |
 | `harness_skills` | Route a prompt to harness skills, list the pack, or read one entry. |
 | `harness_state` | Read `.solocode/shared-state.db` views (`show`, `sessions`, `locks`, `validate`) through a read-only SQLite connection. |
+| `harness_check` | Run one maintenance gate: `secrets`, `garden`, `schemas`, `lint_budget`, or `checklist`. |
+| `harness_preflight` | Report which worker CLIs (OpenCode, Kilo, Antigravity, FreeModel, DSH) are usable right now. |
+| `harness_restore` | `list` or `show` a restore snapshot; `apply` requires `confirm: true` and asks for approval. |
 | `harness_delegate` | Run an OpenCode, Kilo, DSH, Antigravity, or FreeModel worker with a self-contained brief. |
 
 Every process call is an argv list (no shell), runs with the session workspace
 as its working directory, has a bounded timeout, and returns bounded output.
 `harness_delegate` never adds write-enabling flags and asks for approval unless
-`dry_run` is true.
+`dry_run` is true. Executor-specific flags (`handoff`, `worktree`,
+`enforce_scope`, `restore_on_failure`, `record_receipt`) are validated per
+executor and an unsupported flag fails with an explicit error.
+
+## Session hooks
+
+Two optional hooks connect the harness to the DSH session lifecycle:
+
+- **Auto handoff** (`autoHandoff`, default `true`): on `agent/created`, a
+  top-level session renders `.solocode/context-checkpoint.json` with
+  `context_pack.py --render` and injects it as a source section. Subagent
+  sessions are skipped. Errors are swallowed so a missing checkout never blocks
+  a session.
+- **Auto checkpoint** (`autoCheckpoint`, default `true`): on
+  `compaction/start`, the changed files from `git status --porcelain` are
+  stamped into the checkpoint pack with `context_pack.py --stamp`.
+
+## Commands
+
+When DSH exposes the commands service, the plugin registers eleven slash
+commands: `harness-status`, `harness-verify`, `harness-route`,
+`harness-context`, `harness-memory`, `harness-skills`, `harness-state`,
+`harness-review`, `harness-check`, `harness-preflight`, and
+`harness-restore`. Commands call the same tool implementations and return
+bounded JSON text. Deliberately no command exists for `harness_delegate`,
+`harness_restore apply`, or `harness_review record`, so those approval-gated or
+destructive paths stay tool-only.
+
+## Agent presets
+
+The bundle ships fifteen DSH presets: `barnacle-architect`,
+`barnacle-code-reviewer`, `barnacle-code-simplifier`, `barnacle-code-skeptic`,
+`barnacle-database-reviewer`, `barnacle-planner`,
+`barnacle-python-reviewer`, `barnacle-refactor-cleaner`,
+`barnacle-security-auditor`, `barnacle-solo-code-engineer`,
+`barnacle-solocode-orchestrator`, `barnacle-tdd-guide`,
+`barnacle-test-engineer`, `barnacle-typescript-reviewer`, and
+`barnacle-web-performance-auditor`. Each preset enables the `barnacle` plugin
+row and the harness tools.
 
 ## Skill pack
 
@@ -97,6 +152,10 @@ All keys are optional; the defaults are balanced for normal use.
 | `writeGate` | `false` | When enabled and executor mode is on, deny direct write/edit calls. |
 | `enforceGovernance` | `false` | Run `gov_gate check-write` before every write tool call; control/protected paths are denied. Executor-mode-only blocks are ignored unless `writeGate` is also enabled. |
 | `executorModeFile` | `.solocode/executor-mode` | State file, resolved against the session workspace. Missing means ON. |
+| `scanSecrets` | `true` | Deny write/edit/apply_patch calls that contain secret-like material. |
+| `enforceReviewReceipt` | `true` | With `enforceGovernance`, verify the review receipt before approving `git commit`. |
+| `autoHandoff` | `true` | Inject the rendered handoff pack when a top-level session is created. |
+| `autoCheckpoint` | `true` | Stamp the checkpoint pack when a session starts compacting. |
 | `askOnWrites` | `false` | Ask for approval on every write tool call. |
 | `askOnDependencyChanges` | `true` | Ask on package install/add/remove commands. |
 | `askOnNetwork` | `true` | Ask on curl, wget, and PowerShell web request commands. |
@@ -137,3 +196,7 @@ a new DSH session after installation and call `harness_status`.
   provider policy remain the harness wrappers' responsibility.
 - The plugin does not copy harness assets. Updating the harness checkout updates
   the skills and tool behavior on the next activation or catalog refresh.
+- `harness_review record` and `harness_verify` run the harness scripts, so their
+  results depend on the workspace's own `tools/` checkout and Python setup.
+- DSH session logs are not written to the harness shared-state database; the
+  `harness_state` `sessions` view only shows what the harness itself recorded.

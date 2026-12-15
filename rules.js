@@ -61,6 +61,37 @@ export const DESTRUCTIVE_PATTERNS = Object.freeze([
   { id: 'powershell_download_pipe_iex', re: /(?:^|[;&|]\s*)(?:irm|iwr|Invoke-WebRequest|Invoke-RestMethod)\b[^|&;\n]*\|\s*(?:iex|Invoke-Expression)\b/i },
 ])
 
+/**
+ * High-confidence secret shapes copied from the Solo-Code guard list. A write
+ * carrying one of these is refused before the content reaches disk.
+ * @type {ReadonlyArray<{id: string, re: RegExp}>}
+ */
+export const SECRET_PATTERNS = Object.freeze([
+  { id: 'aws_access_key', re: /(?:AKIA|ASIA)[A-Z0-9]{16}/g },
+  { id: 'google_api_key', re: /AIza[0-9A-Za-z_-]{35}/g },
+  { id: 'anthropic_key', re: /sk-ant-[A-Za-z0-9\-_]{24,}/g },
+  { id: 'openai_project_key', re: /sk-proj-[A-Za-z0-9\-_]{20,}/g },
+  { id: 'openai_legacy_key', re: /sk-[A-Za-z0-9]{20,}/g },
+  { id: 'stripe_key', re: /(?:sk|pk)_(?:test|live)_[0-9a-zA-Z]{24,}/g },
+  { id: 'npm_token', re: /npm_[A-Za-z0-9]{36}/g },
+  { id: 'gitlab_pat', re: /glpat-[A-Za-z0-9\-_]{20,}/g },
+  { id: 'digitalocean_token', re: /dop_v1_[A-Za-z0-9]{64}/g },
+  { id: 'github_token', re: /(?:gh[pousr]_|github[_-]?pat[_-]?|github[_-]?token[_-]?)[A-Za-z0-9_]{20,}/gi },
+  { id: 'slack_token', re: /xox[baprs]-[0-9A-Za-z-]{10,}/g },
+  { id: 'jwt_token', re: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g },
+  { id: 'private_key_pem', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY-----/g },
+  { id: 'discord_webhook', re: /https:\/\/discord(?:app)?\.com\/api\/webhooks\/\d+\/[A-Za-z0-9_-]+/gi },
+  { id: 'bearer_header', re: /Bearer\s+[A-Za-z0-9._\-+/=]{20,}/gi },
+  { id: 'basic_auth', re: /https?:\/\/[^:@/\s]+:[^@/\s]+@/gi },
+  { id: 'mongodb_uri', re: /mongodb(?:\+srv)?:\/\/[^:@/\s]+:[^@/\s]+@/gi },
+  { id: 'postgres_uri', re: /postgres(?:ql)?:\/\/[^:@/\s]+:[^@/\s]+@/gi },
+  { id: 'redis_uri', re: /redis:\/\/[^:@/\s]+:[^@/\s]+@/gi },
+  { id: 'aws_secret_key', re: /((?:aws|amazon).{0,20}(?:secret|key|token).{0,10}[:=]\s*["'])[A-Za-z0-9/+=]{20,}/gi },
+  { id: 'generic_api_key', re: /((?:api[_-]?key|apikey|secret|password)\s*[:=]\s*["'])(?!\$)[^"']{8,}/gi },
+  { id: 'hardcoded_token', re: /((?:token|bearer)\s*[:=]\s*["'])[A-Za-z0-9._\-+/=]{20,}/gi },
+  { id: 'env_assignment_secret', re: /((?:api[_-]?key|secret|token|password|passwd|credential)[a-z_-]*\s*[:=]\s*)(?![^\s"']*(?:x{3}|\*{3}))[^\s"'$][^\s"']{15,}/gi },
+])
+
 /** Tools whose arguments name filesystem paths the agent would change. */
 export const WRITE_TOOLS = Object.freeze(new Set([
   'write',
@@ -111,6 +142,7 @@ export function normalizeOptions(config = {}) {
     workspaceRoot: text(source.workspaceRoot, ''),
     writeGate: flag(source.writeGate, false),
     enforceGovernance: flag(source.enforceGovernance, false),
+    enforceReviewReceipt: flag(source.enforceReviewReceipt, true),
     executorModeFile: text(source.executorModeFile, '.solocode/executor-mode'),
     askOnWrites: flag(source.askOnWrites, false),
     askOnDependencyChanges: flag(source.askOnDependencyChanges, true),
@@ -118,6 +150,7 @@ export function normalizeOptions(config = {}) {
     askOnGitPublish: flag(source.askOnGitPublish, true),
     askOnDelegation: flag(source.askOnDelegation, true),
     denyCredentialWrites: flag(source.denyCredentialWrites, true),
+    scanSecrets: flag(source.scanSecrets, true),
     skillPack: text(source.skillPack, 'full') === 'core' ? 'core' : 'full',
     includeCommands: flag(source.includeCommands, true),
     includeAgents: flag(source.includeAgents, true),
@@ -126,6 +159,8 @@ export function normalizeOptions(config = {}) {
     verifyTimeoutMs: integer(source.verifyTimeoutMs, 1_800_000, 1_000),
     delegateTimeoutSeconds: integer(source.delegateTimeoutSeconds, 600, 1),
     maxOutputChars: integer(source.maxOutputChars, 12_000, 500),
+    autoHandoff: flag(source.autoHandoff, true),
+    autoCheckpoint: flag(source.autoCheckpoint, true),
   }
 }
 
@@ -181,6 +216,32 @@ export function isProtectedPath(path) {
   return typeof path === 'string' && PROTECTED_PATH.test(path)
 }
 
+/** Return the id of the first high-confidence secret shape found in text. */
+export function findSecret(text) {
+  if (typeof text !== 'string' || text.length === 0) return undefined
+  for (const pattern of SECRET_PATTERNS) {
+    pattern.re.lastIndex = 0
+    if (pattern.re.test(text)) return pattern.id
+  }
+  return undefined
+}
+
+/** Scan the text-bearing arguments of a write tool for secret material. */
+export function findSecretInWrite(toolName, args) {
+  if (!WRITE_TOOLS.has(toolName) || args === null || typeof args !== 'object') return undefined
+  for (const key of ['content', 'new_string', 'input', 'text']) {
+    if (typeof args[key] !== 'string') continue
+    const match = findSecret(args[key])
+    if (match !== undefined) return match
+  }
+  return undefined
+}
+
+/** True when a shell command runs `git commit` (including chained commands). */
+export function isGitCommitCommand(command) {
+  return typeof command === 'string' && /\bgit\b(?:(?:\s+-[A-Za-z]+\s+\S+)|\s+--?\S+)*\s+commit\b/i.test(command)
+}
+
 /**
  * Classify a shell command under the balanced Solo-Code policy.
  * @returns {{action: PolicyAction, reason?: string}}
@@ -227,6 +288,10 @@ export function classifyToolCall(toolName, args, options = {}) {
   if (toolName === 'harness_delegate' && options.askOnDelegation !== false) {
     const dryRun = args !== null && typeof args === 'object' && args.dry_run === true
     if (!dryRun) return { action: 'ask', reason: 'a delegated worker can modify files; approve the brief' }
+  }
+  if (toolName === 'harness_restore' && args !== null && typeof args === 'object' && args.action === 'apply') {
+    if (args.confirm !== true) return { action: 'deny', reason: 'restore apply requires confirm: true' }
+    return { action: 'ask', reason: 'restore overwrites workspace files; approve the snapshot id' }
   }
   return { action: 'allow' }
 }

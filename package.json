@@ -1,6 +1,6 @@
 {
   "name": "@solo-code/barnacle",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Barnacle: a Solo-Code Harness plugin for [DSH] that adds governance, routing, handoff, review, usage, and skills as native tools and policy.",
   "private": true,
   "type": "module",
@@ -25,6 +25,8 @@
     "icon.svg",
     "README.md",
     "LICENSE",
+    "index.json",
+    "presets/*.patch.yml",
     "test"
   ],
   "engines": {
@@ -38,7 +40,24 @@
   "homepage": "https://github.com/solo-code-com/barnacle",
   "dsh": {
     "bundle": {
-      "patch": "./cordis.patch.yml"
+      "patch": [
+        "./cordis.patch.yml",
+        "./presets/agent-architect.patch.yml",
+        "./presets/agent-code-reviewer.patch.yml",
+        "./presets/agent-code-simplifier.patch.yml",
+        "./presets/agent-code-skeptic.patch.yml",
+        "./presets/agent-database-reviewer.patch.yml",
+        "./presets/agent-planner.patch.yml",
+        "./presets/agent-python-reviewer.patch.yml",
+        "./presets/agent-refactor-cleaner.patch.yml",
+        "./presets/agent-security-auditor.patch.yml",
+        "./presets/agent-solo-code-engineer.patch.yml",
+        "./presets/agent-solocode-orchestrator.patch.yml",
+        "./presets/agent-tdd-guide.patch.yml",
+        "./presets/agent-test-engineer.patch.yml",
+        "./presets/agent-typescript-reviewer.patch.yml",
+        "./presets/agent-web-performance-auditor.patch.yml"
+      ]
     }
   }
 }
