@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Barnacle",
+    "description": "Barnacle, plugin Solo-Code Harness cho DSH: con hàu bám trên thân cá voi DeepSeek. Plugin mang quản trị, định tuyến, bàn giao, review, đo lường và bộ skill của Solo-Code Harness vào DSH qua tool gốc, chính sách duyệt và nhà cung cấp skill. Dùng harness_status trước khi sửa, harness_check_write cho control path, harness_verify cho cổng kiểm tra, harness_review cho receipt, harness_route để chọn worker, harness_delegate để chạy worker, và harness_context để chuyển ngữ cảnh giữa các phiên. Bộ skill và prompt template của harness xuất hiện trong danh mục skill. Khi tắt, plugin không thêm tool, chính sách hay skill nào."
+  }
+}

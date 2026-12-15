@@ -1,0 +1,44 @@
+{
+  "name": "@solo-code/barnacle",
+  "version": "1.0.0",
+  "description": "Barnacle: a Solo-Code Harness plugin for [DSH] that adds governance, routing, handoff, review, usage, and skills as native tools and policy.",
+  "private": true,
+  "type": "module",
+  "icon": "./icon.svg",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "rules.js",
+    "harness.js",
+    "tools.js",
+    "skills.js",
+    "state.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE",
+    "test"
+  ],
+  "engines": {
+    "dsh": "^0.3.0-rc.2"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/solo-code-com/barnacle.git"
+  },
+  "homepage": "https://github.com/solo-code-com/barnacle",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

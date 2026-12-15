@@ -1,0 +1,23 @@
+# Barnacle profile layer. The bundle inserts one Host row; it does not
+# replace any DSH kernel service. Empty harnessRoot means auto-detect the sibling
+# g-harness checkout or G_HARNESS_ROOT.
+- insert:
+    - id: barnacle
+      name: '@solo-code/barnacle'
+      config:
+        harnessRoot: ''
+        python: 'auto'
+        writeGate: false
+        enforceGovernance: false
+        executorModeFile: '.solocode/executor-mode'
+        askOnWrites: false
+        askOnDependencyChanges: true
+        askOnNetwork: true
+        askOnGitPublish: true
+        askOnDelegation: true
+        denyCredentialWrites: true
+        skillPack: 'full'
+        includeCommands: true
+        includeAgents: true
+        includeOrchestrators: true
+        injectGuidance: true
