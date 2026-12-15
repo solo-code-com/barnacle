@@ -1,8 +1,17 @@
 # Barnacle
 
-Barnacle is a barnacle on the DeepSeek whale: a standalone [DSH] bundle that brings the Solo-Code Harness (`g-harness`) into
-[DSH] through native tools, policy gates, session hooks, agent presets, and a skill provider. It
-does not modify the DSH kernel and does not require an MCP server. Repository: <https://github.com/solo-code-com/barnacle>
+Barnacle is a barnacle on the DeepSeek whale: a standalone [DSH] bundle that brings the power of
+[CC]'s open-source agent harness to [DSH] through native tools, policy gates, session hooks, agent
+presets, and a skill provider. It does not modify the DSH kernel and does not require an MCP server.
+Repository: <https://github.com/solo-code-com/barnacle>
+
+## Lineage
+
+Barnacle is the DSH port of the Solo-Code Harness (`g-harness`), which is based on [CC]'s
+open-source code (<https://github.com/anthropics/claude-code>). The goal is to bring the same [CC]-style
+discipline to [DSH] on DeepSeek: skills, commands, subagents, hooks, routing, verification gates,
+and review receipts. The DSH kernel is not modified; every capability arrives through a bundle
+seam.
 
 ## Plugin index
 

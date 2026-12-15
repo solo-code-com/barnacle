@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Barnacle",
-    "description": "Barnacle, the Solo-Code Harness plugin for DSH: a barnacle on the DeepSeek whale. It brings governance, routing, handoff, review, usage, and skills to DSH through native tools, a policy gate, and a skill provider. Use harness_status before edits, harness_check_write for control paths, harness_verify for gates, harness_review for receipts, harness_route to pick a worker, harness_delegate to run one, and harness_context to carry a handoff across sessions. The harness skills and prompt templates appear in the skill catalog. When off, no tools, policy, or skills are added."
+    "description": "Barnacle, the Solo-Code Harness plugin for DSH: a barnacle on the DeepSeek whale. It brings the power of [CC]'s open-source agent harness to DSH, adding governance, routing, handoff, review, usage, commands, presets, and skills through native tools, a policy gate, and a skill provider. Use harness_status before edits, harness_check_write for control paths, harness_verify for gates, harness_review for receipts, harness_route to pick a worker, harness_delegate to run one, and harness_context to carry a handoff across sessions. The harness skills and prompt templates appear in the skill catalog. When off, no tools, policy, or skills are added."
   }
 }

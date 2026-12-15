@@ -1,7 +1,7 @@
 {
   "name": "@solo-code/barnacle",
-  "version": "1.1.0",
-  "description": "Barnacle: a Solo-Code Harness plugin for [DSH] that adds governance, routing, handoff, review, usage, and skills as native tools and policy.",
+  "version": "1.1.1",
+  "description": "Barnacle brings the power of [CC]'s open-source agent harness to [DSH]: the DSH port of Solo-Code Harness, adding governance, routing, handoff, review, commands, presets, and skills as native tools and policy.",
   "private": true,
   "type": "module",
   "icon": "./icon.svg",
