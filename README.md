@@ -26,7 +26,7 @@ The package is a DSH bundle (`dsh.bundle.patch`). Install the package directory
 with Plugin Manager, or add it as a local plugin:
 
 1. Open **Plugins** in DSH and choose **Add plugin**.
-2. Select this directory (`g-harness_plugin_dhs`).
+2. Select this directory (the Barnacle repository root).
 3. Confirm the `barnacle` row is enabled.
 
 The plugin finds the harness checkout in this order:
