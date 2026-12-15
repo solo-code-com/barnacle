@@ -1,5 +1,7 @@
 # Barnacle
 
+> **Brings [CC]'s open-source agent-harness power to [DSH].**
+
 Barnacle is a barnacle on the DeepSeek whale: a standalone [DSH] bundle that brings the power of
 [CC]'s open-source agent harness to [DSH] through native tools, policy gates, session hooks, agent
 presets, and a skill provider. It does not modify the DSH kernel and does not require an MCP server.
